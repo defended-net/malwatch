@@ -44,7 +44,14 @@ func Acquire() (*Sigs, error) {
 
 		refs := atomic.LoadInt64(&sigs.refs)
 		if refs <= 0 {
-			return nil, ErrYrcGet
+			if curr.Load() == sigs {
+				return nil, ErrYrcGet
+			}
+
+			// Replaced, retry.
+			runtime.Gosched()
+
+			continue
 		}
 
 		if atomic.CompareAndSwapInt64(&sigs.refs, refs, refs+1) {
